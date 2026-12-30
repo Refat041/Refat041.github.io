@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.refat041.hisabkhata",
+        "sha256_cert_fingerprints": ["AB:2D:8B:E6:87:10:50:37:B5:5D:C2:EB:EF:F1:3F:00:E6:18:21:8D:9E:83:80:13:BB:3E:74:95:63:59:69:4A"]
+      }
+    }]
