@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>হিসাব খাতা</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#8e1f2f">
+<meta name="claude:search" content="বাংলা টাকা ব্যবস্থাপনা অ্যাপ। আয়, খরচ, নগদ, bKash, Nagad ও ব্যাংক ব্যালেন্স, মাসিক বাজেট এবং ধার-দেনার হিসাব রাখা যায়। Bangla money manager and expense tracker with a ledger-book look.">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#14302b;--mut:#5b716c;--line:#c9d8d3;--red:#b3261e;--green:#0b6b4f;--head:#8e1f2f;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1c19;--card:#172824;--ink:#e6f0ed;--mut:#9db3ad;--line:#2e453f;--red:#ff8a80;--green:#6fd3ae;--head:#7a2231;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1c19;--card:#172824;--ink:#e6f0ed;--mut:#9db3ad;--line:#2e453f;--red:#ff8a80;--green:#6fd3ae;--head:#7a2231;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Hind Siliguri',sans-serif}
+main{max-width:30rem;margin:auto;padding:12px}
+header{background:var(--head);color:var(--on);border-radius:4px 16px 16px 4px;border-left:10px double var(--on);padding:14px 16px}
+header b{font-size:2rem;display:block}
+nav{display:flex;gap:4px;margin:12px 0}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0}
+button{cursor:pointer}
+nav button{flex:1;padding:8px 2px}
+.on,.main{background:var(--ink);color:var(--bg);font-weight:600}
+form{display:grid;gap:8px}
+h2{font-size:1.05rem;margin:18px 0 6px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.row small{display:block;color:var(--mut)}
+.in{color:var(--green)}.out{color:var(--red)}
+progress{width:100%;height:10px;accent-color:var(--green)}
+progress.over{accent-color:var(--red)}
+.x{padding:2px 9px}
+textarea{width:100%;height:110px}
+</style>
+</head>
+<body>
+<main>
+<header><button id="lang" style="float:right"></button><span id="have"></span><b id="total"></b><span id="month"></span></header>
+<nav id="nav"></nav>
+<div id="view"></div>
+<p id="msg" role="status"></p>
+</main>
+<script>
+const KEY='hisab-khata';
+const ACC=['নগদ','bKash','Nagad','ব্যাংক'];
+const EXP=['বাজার','খাবার','যাতায়াত','বাসা ভাড়া','বিল','পড়াশোনা','চিকিৎসা','অন্যান্য'];
+const INC=['বেতন','ব্যবসা','অন্যান্য আয়','শুরুর টাকা'];
+let data={tx:[],debt:[],budget:0},tab=0,type='খরচ',canSave=true;
+try{const s=localStorage.getItem(KEY);if(s)data=JSON.parse(s)}catch(e){canSave=false}
+const $=id=>document.getElementById(id);
+let en=false;try{en=localStorage.getItem(KEY+'-lang')==='en'}catch(e){}
+const L=(b,e)=>en?e:b;
+const E={'নগদ':'Cash','ব্যাংক':'Bank','বাজার':'Groceries','খাবার':'Food','যাতায়াত':'Transport','বাসা ভাড়া':'House rent','বিল':'Bills','পড়াশোনা':'Education','চিকিৎসা':'Medical','অন্যান্য':'Other','বেতন':'Salary','ব্যবসা':'Business','অন্যান্য আয়':'Other income','শুরুর টাকা':'Opening balance','খরচ':'Expense','আয়':'Income','ট্রান্সফার':'Transfer','দিলাম':'I lent','নিলাম':'I borrowed'};
+const T=k=>en?E[k]||k:k;
+const tk=n=>'৳'+n.toLocaleString(en?'en-IN':'bn-BD');
+const num=s=>Number(String(s).replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/,/g,''));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const opts=a=>a.map(v=>`<option value="${v}">${T(v)}</option>`).join('');
+const sum=a=>a.reduce((t,x)=>t+x.amt,0);
+function save(){try{if(!canSave)throw 0;localStorage.setItem(KEY,JSON.stringify(data));$('msg').textContent=''}catch(e){$('msg').textContent=L('এই ব্রাউজারে সেভ করা যাচ্ছে না। ব্যাকআপ কপি করে রাখুন।','Cannot save in this browser. Copy a backup.')}render()}
+function balance(a){
+ let t=0;
+ for(const x of data.tx){
+  if(x.acc===a)t+=x.type==='আয়'?x.amt:-x.amt;
+  if(x.type==='ট্রান্সফার'&&x.to===a)t+=x.amt;
+ }
+ for(const d of data.debt)if(!d.done&&d.acc===a)t+=d.dir==='দিলাম'?-d.amt:d.amt;
+ return t;
+}
+const item=(title,sub,amt,cls,btn)=>`<div class="row"><div>${esc(title)}<small>${esc(sub)}</small></div><div><span class="${cls}">${tk(amt)}</span> ${btn}</div></div>`;
+const del=(k,id)=>`<button class="x" data-del="${k}" data-id="${Number(id)}" aria-label="${L('মুছুন','Delete')}">×</button>`;
+function render(){
+ const m=today().slice(0,7),mt=data.tx.filter(x=>x.date.startsWith(m));
+ const out=mt.filter(x=>x.type==='খরচ'),spent=sum(out),earned=sum(mt.filter(x=>x.type==='আয়'&&x.cat!=='শুরুর টাকা'));
+ $('total').textContent=tk(ACC.reduce((t,a)=>t+balance(a),0));
+ $('month').textContent=L(`এ মাসে আয় ${tk(earned)}, খরচ ${tk(spent)}`,`This month: income ${tk(earned)}, expense ${tk(spent)}`);
+ $('have').textContent=L('হাতে আছে','Balance');$('lang').textContent=L('English','বাংলা');document.documentElement.lang=L('bn','en');
+ $('nav').innerHTML=L(['লেখা','রিপোর্ট','ধার','ব্যাকআপ'],['Add','Report','Loans','Backup']).map((n,i)=>`<button data-tab="${i}" class="${i===tab?'on':''}">${n}</button>`).join('');
+ let h='';
+ if(tab===0){
+  h='<nav>'+['খরচ','আয়','ট্রান্সফার'].map(t=>`<button data-type="${t}" class="${t===type?'on':''}">${T(t)}</button>`).join('')+'</nav>';
+  h+=`<form id="add"><input name="amt" inputmode="decimal" placeholder="${L('কত টাকা?','Amount')}" required>
+  <select name="acc" aria-label="${L('কোথা থেকে','Account')}">${opts(ACC)}</select>
+  ${type==='ট্রান্সফার'?`<select name="to" aria-label="${L('কোথায় যাবে','To account')}">${opts(ACC.slice(1).concat(ACC[0]))}</select>`:`<select name="cat" aria-label="${L('ধরন','Category')}">${opts(type==='খরচ'?EXP:INC)}</select>`}
+  <input name="date" type="date" value="${today()}" required><input name="note" placeholder="${L('নোট (ইচ্ছা হলে)','Note (optional)')}"><button class="main">${L(type+' যোগ করুন','Add '+T(type).toLowerCase())}</button></form><h2>${L('সাম্প্রতিক লেনদেন','Recent entries')}</h2>`;
+  h+=[...data.tx].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).slice(0,30).map(x=>item(x.type==='ট্রান্সফার'?L(x.acc+' থেকে '+x.to,T(x.acc)+' to '+T(x.to)):T(x.cat),[x.date,T(x.acc),x.note].filter(Boolean).join(', '),x.amt,x.type==='আয়'?'in':x.type==='খরচ'?'out':'',del('tx',x.id))).join('')||L('<p>উপরে প্রথম হিসাবটি লিখুন। হাতে থাকা টাকা যোগ করতে "আয়" থেকে "শুরুর টাকা" বেছে নিন।</p>','<p>Add your first entry above. To add money you already have, choose Income, then Opening balance.</p>');
+ }else if(tab===1){
+  h=`<h2>${L('কোথায় কত আছে','Account balances')}</h2>`+ACC.map(a=>item(T(a),'',balance(a),'','')).join('');
+  h+=`<h2>${L('মাসিক বাজেট','Monthly budget')}</h2><form id="bud"><input name="b" inputmode="decimal" placeholder="${L('বাজেট লিখুন','Enter budget')}" value="${Number(data.budget)||''}"><button class="main">${L('বাজেট সেভ করুন','Save budget')}</button></form>`;
+  if(data.budget>0)h+=`<progress class="${spent>data.budget?'over':''}" max="${Number(data.budget)}" value="${spent}"></progress><p>${spent>data.budget?L('বাজেটের বেশি খরচ ','Over budget by ')+tk(spent-data.budget):L('বাকি আছে ','Remaining ')+tk(data.budget-spent)}</p>`;
+  h+=`<h2>${L('এ মাসের খরচ','This month’s expenses')}</h2>`+(EXP.map(c=>[c,sum(out.filter(x=>x.cat===c))]).filter(c=>c[1]).sort((a,b)=>b[1]-a[1]).map(c=>`<div>${T(c[0])}: ${tk(c[1])}<progress max="${spent}" value="${c[1]}"></progress></div>`).join('')||L('<p>এ মাসে এখনো কোনো খরচ লেখা হয়নি।</p>','<p>No expenses yet this month.</p>'));
+ }else if(tab===2){
+  h=`<form id="debt"><input name="who" placeholder="${L('কার সাথে?','Person’s name')}" required><input name="amt" inputmode="decimal" placeholder="${L('কত টাকা?','Amount')}" required>
+  <select name="dir" aria-label="${L('দিলাম নাকি নিলাম','Lent or borrowed')}">${opts(['দিলাম','নিলাম'])}</select><select name="acc" aria-label="${L('কোন হিসাব','Account')}">${opts(ACC)}</select><button class="main">${L('ধার যোগ করুন','Add loan')}</button></form><h2>${L('বাকি হিসাব','Unpaid')}</h2>`;
+  h+=data.debt.filter(d=>!d.done).map(d=>item(d.who,d.dir==='দিলাম'?L('আপনি পাবেন','Owes you'):L('আপনি দেবেন','You owe'),d.amt,d.dir==='দিলাম'?'in':'out',`<button class="x" data-done="${Number(d.id)}">${L('শোধ হয়েছে','Paid')}</button> ${del('debt',d.id)}`)).join('')||L('<p>কোনো ধার বাকি নেই।</p>','<p>No unpaid loans.</p>');
+ }else{
+  h=L('<p>হিসাব শুধু এই ফোনের ব্রাউজারে থাকে। নিচের লেখাটি কপি করে নিরাপদ জায়গায় রাখুন। ফেরত আনতে লেখাটি পেস্ট করে বোতাম চাপুন (এখনকার হিসাব বদলে যাবে)।</p>','<p>Your records stay only in this phone’s browser. Copy the text below and keep it somewhere safe. To restore, paste it and press the button (this replaces current records).</p>')+`<textarea id="bk" aria-label="Backup"></textarea><button id="restore">${L('ব্যাকআপ ফেরত আনুন','Restore backup')}</button>`;
+ }
+ $('view').innerHTML=h;
+ if(tab===3)$('bk').value=JSON.stringify(data);
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(b.id==='lang'){en=!en;try{localStorage.setItem(KEY+'-lang',en?'en':'bn')}catch(x){}$('msg').textContent='';render()}
+ else if(d.tab){tab=+d.tab;render()}
+ else if(d.type){type=d.type;render()}
+ else if(d.done){data.debt.find(x=>x.id==d.done).done=true;save()}
+ else if(d.del){
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent=L('মুছবেন?','Delete?');return}
+  data[d.del]=data[d.del].filter(x=>x.id!=d.id);save()
+ }else if(b.id==='restore'){
+  try{const n=JSON.parse($('bk').value);if(!Array.isArray(n.tx)||!Array.isArray(n.debt))throw 0;data=n;save();$('msg').textContent=L('ব্যাকআপ ফেরত আনা হয়েছে।','Backup restored.')}catch(x){$('msg').textContent=L('লেখাটি ঠিক নেই। পুরো ব্যাকআপ পেস্ট করুন।','Invalid text. Paste the whole backup.')}
+ }
+});
+document.addEventListener('submit',e=>{
+ e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));
+ if(f.id==='bud'){const b=num(v.b);if(b>=0){data.budget=b;save()}return}
+ v.amt=num(v.amt);
+ if(!(v.amt>0)){$('msg').textContent=L('সঠিক টাকার পরিমাণ লিখুন।','Enter a valid amount.');return}
+ if(v.to===v.acc){$('msg').textContent=L('দুটি আলাদা হিসাব বেছে নিন।','Choose two different accounts.');return}
+ v.id=Date.now();
+ if(f.id==='add'){v.type=type;data.tx.push(v)}else data.debt.push(v);
+ save();
+});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
